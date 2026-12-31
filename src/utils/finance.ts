@@ -470,9 +470,10 @@ export interface UpiPaymentParams {
 export function buildUpiUri({ pa, pn, am, cu = 'INR', tn = 'TripSplit settlement' }: UpiPaymentParams): string {
   const cleanPa = pa.trim();
   const cleanPn = pn.trim() || 'Trip Member';
-  const cleanCu = (cu.trim() || 'INR').toUpperCase();
+  const cleanCu = (cu.trim() || 'INR').toUpperCase().replace(/[^A-Z]/g, '') || 'INR';
   const cleanTn = tn.trim();
-  const normalizedAmount = roundCurrency(Math.max(0, am)).toFixed(2);
+  const safeAmount = Number.isFinite(am) ? Math.max(0, am) : 0;
+  const normalizedAmount = roundCurrency(safeAmount).toFixed(2);
 
   const pairs: Array<[string, string]> = [
     ['pa', cleanPa],

@@ -27,13 +27,20 @@ import { Avatar } from '../ui/Avatar';
 import { useToast } from '../ui/ToastProvider';
 import { RubberStampBadge, TactileButton } from '../ui3d';
 
+const SAFE_HEX_COLOR_REGEX = /^#[0-9a-fA-F]{3,8}$/;
+
+function sanitizeHexColor(color: string): string {
+  return SAFE_HEX_COLOR_REGEX.test(color) ? color : '#1B4332';
+}
+
 function createMemberDivIcon(name: string, color: string, isStale: boolean): L.DivIcon {
-  const initials = getInitials(name);
+  const safeInitials = getInitials(name).replace(/[^A-Z0-9?]/g, '').slice(0, 2) || '?';
+  const safeColor = sanitizeHexColor(color);
   const opacity = isStale ? '0.8' : '1';
   return L.divIcon({
     className: 'tripsplit-marker',
     html: `<div style="position:relative;display:flex;flex-direction:column;align-items:center;opacity:${opacity};">
-      <div style="width:36px;height:36px;border-radius:9999px;background:${color};color:#FFFDF8;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:11px;display:flex;align-items:center;justify-content:center;border:2.5px solid #1B1917;box-shadow:0 3px 0 rgba(27,25,23,0.45);">${initials}</div>
+      <div style="width:36px;height:36px;border-radius:9999px;background:${safeColor};color:#FFFDF8;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:11px;display:flex;align-items:center;justify-content:center;border:2.5px solid #1B1917;box-shadow:0 3px 0 rgba(27,25,23,0.45);">${safeInitials}</div>
       <div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #1B1917;margin-top:-1px;"></div>
     </div>`,
     iconSize: [36, 44],

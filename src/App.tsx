@@ -98,7 +98,9 @@ function TripSplitShell() {
   const [initialJoinCode] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
-    return code ? code.trim().toUpperCase().slice(0, 6) : null;
+    if (!code) return null;
+    const cleaned = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    return cleaned || null;
   });
 
   const [activeTab, setActiveTab] = useState<AppTab>('expenses');

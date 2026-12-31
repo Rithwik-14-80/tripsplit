@@ -285,11 +285,14 @@ export function buildExpenseStoryLine(
 }
 
 function escapeCsvCell(value: string | number): string {
-  const str = String(value ?? '');
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  const raw = String(value ?? '');
+  // Guard against spreadsheet formula injection on text cells (Excel / Sheets)
+  const neutralized =
+    typeof value === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\n\r]/.test(neutralized)) {
+    return `"${neutralized.replace(/"/g, '""')}"`;
   }
-  return str;
+  return neutralized;
 }
 
 /** Exports all trip expenses and settlements into a downloadable CSV string. */
