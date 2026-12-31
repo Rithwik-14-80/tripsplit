@@ -164,7 +164,7 @@ function Generate-OgImage {
     $g.DrawString("& one-tap UPI QR codes.", $subFont, $mutedBrush, 535, 405)
 
     $urlFont = New-Object System.Drawing.Font("Consolas", 19, [System.Drawing.FontStyle]::Bold)
-    $g.DrawString("tripsplit-gamma-nine.vercel.app", $urlFont, $brassBrush, 535, 480)
+    $g.DrawString("tripsplit-rithwik16.vercel.app", $urlFont, $brassBrush, 535, 480)
 
     $pineBrush.Dispose()
     $creamBrush.Dispose()

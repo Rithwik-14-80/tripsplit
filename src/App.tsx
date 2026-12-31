@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Compass,
   Landmark,
   MapPin,
   Moon,
@@ -405,9 +404,11 @@ function TripSplitShell() {
           {/* Desktop Sidebar */}
           <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r-[1.5px] border-[var(--hairline)] bg-[#FFFDF8] px-4 py-5 md:flex dark:bg-[#1D2421]">
             <div className="mb-6 flex items-center gap-2.5 px-1">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border-[1.5px] border-[#1B1917] bg-[#1B4332] text-[#FFFDF8] shadow-[0_2px_0_#1B1917]">
-                <Compass className="h-5 w-5" />
-              </div>
+              <img
+                src="/pwa-icon.svg"
+                alt={APP_CONFIG.name}
+                className="h-10 w-10 shrink-0 rounded-xl border-[1.5px] border-[#1B1917] shadow-[0_2px_0_#1B1917]"
+              />
               <div className="min-w-0">
                 <p className="truncate font-display text-lg font-extrabold leading-none">
                   {APP_CONFIG.name}

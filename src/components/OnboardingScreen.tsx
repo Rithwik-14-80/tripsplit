@@ -325,9 +325,11 @@ export function OnboardingScreen({
         {/* Header */}
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border-[1.5px] border-[#1B1917] bg-[#1B4332] text-[#FFFDF8] shadow-[0_2px_0_#1B1917]">
-              <Compass className="h-5 w-5" />
-            </div>
+            <img
+              src="/pwa-icon.svg"
+              alt={APP_CONFIG.name}
+              className="h-10 w-10 shrink-0 rounded-xl border-[1.5px] border-[#1B1917] shadow-[0_2px_0_#1B1917]"
+            />
             <div>
               <h1 className="font-display text-xl font-extrabold leading-none text-[#1B1917] dark:text-[#F3EDE2]">
                 {APP_CONFIG.name}
