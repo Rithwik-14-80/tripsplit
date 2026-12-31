@@ -12,6 +12,7 @@ export default defineConfig({
       includeAssets: [
         'pwa-icon.svg',
         'pwa-icon-maskable.svg',
+        'favicon-32x32.png',
         'pwa-192x192.png',
         'pwa-512x512.png',
         'pwa-maskable-512x512.png',
