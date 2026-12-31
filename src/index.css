@@ -1,0 +1,389 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Editorial Typography */
+  --font-display: "Bricolage Grotesque", ui-sans-serif, sans-serif;
+  --font-sans: "Figtree", ui-sans-serif, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Daylight Journal (Light Default) */
+  --color-paper: #F4EFE4;
+  --color-stock: #FFFDF8;
+  --color-well: #EAE2D3;
+  --color-ink: #1B1917;
+  --color-ink-muted: #635B51;
+  --color-pine: #1B4332;
+  --color-pine-light: #2D6A4F;
+  --color-terracotta: #C84B31;
+  --color-terracotta-dark: #A63922;
+  --color-brass: #D99126;
+  --color-brass-dark: #A86D14;
+  --color-emerald-ink: #246A4F;
+  --color-crimson: #A63232;
+
+  /* Night Train (Dark Theme) */
+  --color-night-paper: #141916;
+  --color-night-stock: #1D2421;
+  --color-night-well: #262F2B;
+  --color-night-ink: #F3EDE2;
+  --color-night-muted: #A69E92;
+  --color-night-pine: #2D6A4F;
+  --color-night-terracotta: #E07A5F;
+  --color-night-brass: #E5A93D;
+  --color-night-emerald: #4EA882;
+  --color-night-crimson: #DF6B6B;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #F4EFE4;
+  --stock: #FFFDF8;
+  --well: #EAE2D3;
+  --ink: #1B1917;
+  --ink-muted: #635B51;
+  --hairline: rgba(27, 25, 23, 0.16);
+  --shadow-ink: #1B1917;
+  --accent-pine: #1B4332;
+  --accent-terracotta: #C84B31;
+  --accent-brass: #D99126;
+  --accent-emerald: #246A4F;
+  --accent-crimson: #A63232;
+  --elevation-card: 0 3px 0 #1B1917, 0 12px 24px -10px rgba(27, 25, 23, 0.22);
+  --elevation-soft: 0 2px 0 rgba(27, 25, 23, 0.14), 0 8px 18px -8px rgba(27, 25, 23, 0.14);
+  --elevation-dock: 0 6px 0 #1B1917, 0 18px 34px -10px rgba(27, 25, 23, 0.32);
+}
+
+.dark {
+  color-scheme: dark;
+  --paper: #141916;
+  --stock: #1D2421;
+  --well: #262F2B;
+  --ink: #F3EDE2;
+  --ink-muted: #A69E92;
+  --hairline: rgba(243, 237, 226, 0.16);
+  --shadow-ink: #080B09;
+  --accent-pine: #2D6A4F;
+  --accent-terracotta: #E07A5F;
+  --accent-brass: #E5A93D;
+  --accent-emerald: #4EA882;
+  --accent-crimson: #DF6B6B;
+  --elevation-card: 0 3px 0 #080B09, 0 14px 28px -10px rgba(0, 0, 0, 0.55);
+  --elevation-soft: 0 2px 0 rgba(0, 0, 0, 0.45), 0 10px 20px -10px rgba(0, 0, 0, 0.42);
+  --elevation-dock: 0 6px 0 #080B09, 0 20px 36px -10px rgba(0, 0, 0, 0.65);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.font-mono,
+.font-money {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle tactile paper-grain overlay */
+.paper-grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* Physical elevation shadows */
+.shadow-ticket {
+  box-shadow: var(--elevation-card);
+}
+
+.shadow-ticket-soft {
+  box-shadow: var(--elevation-soft);
+}
+
+.shadow-dock {
+  box-shadow: var(--elevation-dock);
+}
+
+/* Tactile Ticket Surfaces */
+.ticket-card {
+  background-color: var(--stock);
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--elevation-card);
+}
+
+.dark .ticket-card {
+  border-color: rgba(243, 237, 226, 0.24);
+}
+
+.journal-card {
+  background-color: var(--stock);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--elevation-soft);
+}
+
+/* Dashed tear-line perforation */
+.perforated-x {
+  position: relative;
+  border-top: 1.5px dashed var(--hairline);
+}
+
+.perforated-x::before,
+.perforated-x::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background-color: var(--paper);
+  border: 1px solid var(--hairline);
+}
+
+.perforated-x::before {
+  left: -8px;
+}
+
+.perforated-x::after {
+  right: -8px;
+}
+
+/* Hero notched cutouts (on solid dark pine/terracotta ticket) */
+.ticket-notch-mask {
+  -webkit-mask-image:
+    radial-gradient(circle 10px at 0 62%, transparent 98%, #000 100%),
+    radial-gradient(circle 10px at 100% 62%, transparent 98%, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(circle 10px at 0 62%, transparent 98%, #000 100%),
+    radial-gradient(circle 10px at 100% 62%, transparent 98%, #000 100%);
+  mask-composite: intersect;
+}
+
+/* Serrated receipt bottom edge */
+.receipt-edge {
+  position: relative;
+}
+
+.receipt-edge::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 6px;
+  background-image:
+    linear-gradient(135deg, var(--stock) 50%, transparent 50%),
+    linear-gradient(225deg, var(--stock) 50%, transparent 50%);
+  background-size: 12px 12px;
+  background-repeat: repeat-x;
+  filter: drop-shadow(0 2px 0 rgba(27, 25, 23, 0.14));
+}
+
+/* Embossed brass rivet for map bezel */
+.brass-rivet {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #F4CE78 0%, #D99126 55%, #8A5810 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 1px 2px rgba(27, 25, 23, 0.35);
+}
+
+/* Subtle dot-grid ledger background for empty/subtle sections */
+.ledger-grid {
+  background-image: radial-gradient(rgba(27, 25, 23, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.dark .ledger-grid {
+  background-image: radial-gradient(rgba(243, 237, 226, 0.06) 1px, transparent 1px);
+}
+
+/* 3D Utilities */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Subtle floating CSS-only animation for onboarding pass stack */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotateX(10deg) rotateY(-12deg) rotateZ(-4deg);
+  }
+  50% {
+    transform: translateY(-8px) rotateX(14deg) rotateY(-6deg) rotateZ(-2deg);
+  }
+}
+
+@keyframes floatAlt {
+  0%, 100% {
+    transform: translateY(2px) rotateX(8deg) rotateY(10deg) rotateZ(5deg);
+  }
+  50% {
+    transform: translateY(-6px) rotateX(4deg) rotateY(14deg) rotateZ(7deg);
+  }
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-float-pass-a {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+.animate-float-pass-b {
+  animation: floatAlt 7s ease-in-out infinite;
+}
+
+.animate-spin-compass {
+  animation: spinSlow 48s linear infinite;
+}
+
+/* Tactile push-bevel buttons */
+.btn-tactile {
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 120ms ease;
+}
+
+.btn-tactile:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+/* Ensure Leaflet panes stay flat, crisp, and never float above drawers */
+.leaflet-container {
+  z-index: 1;
+  font-family: var(--font-sans);
+  background: #EAE2D3;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #FFFDF8 !important;
+  color: #1B1917 !important;
+  border: 1.5px solid #1B1917 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 3px 0 #1B1917, 0 10px 20px -8px rgba(27, 25, 23, 0.3) !important;
+  font-family: var(--font-sans) !important;
+}
+
+.leaflet-popup-tip {
+  background: #FFFDF8 !important;
+  border: 1px solid #1B1917;
+}
+
+.tripsplit-marker,
+.tripsplit-meeting-marker {
+  background: transparent;
+  border: none;
+}
+
+/* Safe area helpers */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0rem, env(safe-area-inset-top));
+}
+
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 91, 81, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Respect OS reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-pass-a,
+  .animate-float-pass-b,
+  .animate-spin-compass {
+    animation: none !important;
+  }
+}
+
+.reduced-motion .animate-float-pass-a,
+.reduced-motion .animate-float-pass-b,
+.reduced-motion .animate-spin-compass {
+  animation: none !important;
+}
+
+/* Clean print / Save PDF styling — flat crisp white paper */
+@media print {
+  @page {
+    margin: 14mm;
+    size: A4 portrait;
+  }
+
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    color: #1B1917 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .paper-grain::before {
+    display: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+.print-only {
+  display: none;
+}

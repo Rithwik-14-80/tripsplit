@@ -1,0 +1,481 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — TripSplit PWA
+// ===============================================================
+//
+// Collaboration Model:
+//   All reads and writes require Firebase Authentication (including
+//   Anonymous Auth). Users discover and join trips via a 6-character
+//   uppercase alphanumeric trip code (`where('code', '==', code)`).
+//
+//   NOTE ON DATA EXPOSURE: Because this prototype uses trip-code
+//   collaboration without a server-verified member allowlist, any
+//   authenticated user who knows a `tripId` can read that trip's
+//   subcollections — including `members.upiId` and `checkins` GPS
+//   coordinates. Harden with a `memberUids` field / Cloud Functions
+//   and Firebase App Check before broad public launch.
+//
+// Collection: trips/{tripId}
+// Fields:
+//   - code: string (required, immutable, matches ^[A-Z0-9]{6}$)
+//   - name: string (required, 1..100 chars, non-blank)
+//   - currency: string (required, 1..10 chars, non-blank)
+//   - budget: number (required, 0..1000000000)
+//   - startDate: string (required, '' or YYYY-MM-DD)
+//   - endDate: string (required, '' or YYYY-MM-DD)
+//   - createdBy: string (required, immutable, equals request.auth.uid on create)
+//   - createdAt: number (required, immutable, epoch ms > 0)
+//   - meetingPin: null | map {
+//       lat: number (-90..90),
+//       lng: number (-180..180),
+//       label: string (0..160 chars),
+//       timeLabel: string (0..80 chars),
+//       updatedBy: string (1..128 chars; equals request.auth.uid when changed),
+//       updatedAt: number (epoch ms > 0)
+//     }
+//   - kittyHolderMemberId: string (1..128 chars) | null (optional)
+//
+// Collection: trips/{tripId}/members/{memberId}
+// Fields:
+//   - displayName: string (required, 1..60 chars, non-blank)
+//   - authUid: string (1..128 chars) | null (required; null only for managed members)
+//   - upiId: string (required, 0..100 chars)
+//   - avatarColor: string (required, hex color ^#[0-9a-fA-F]{3,8}$)
+//   - isManaged: bool (required; true when authUid == null)
+//   - kittyContributed: number (required, 0..100000000)
+//   - joinedAt: number (required, immutable, epoch ms > 0)
+//
+// Collection: trips/{tripId}/expenses/{expenseId}
+// Fields:
+//   - title: string (required, 1..120 chars, non-blank)
+//   - amount: number (required, > 0 and <= 100000000)
+//   - category: string (required, enum: food|stay|transport|tickets|shopping|misc)
+//   - paidByMemberId: string (required, 1..128 chars; memberId or 'POOL')
+//   - splitType: string (required, enum: equal|exact|percent)
+//   - splits: list of maps (required, 1..50 items; { memberId: string, amount: number >= 0 })
+//   - notes: string (required, 0..500 chars)
+//   - spentAt: number (required, epoch ms > 0)
+//   - createdBy: string (required, immutable, equals request.auth.uid on create)
+//   - updatedAt: number (required, epoch ms > 0)
+//
+// Collection: trips/{tripId}/kittyContributions/{contribId}
+// Fields (immutable deposit log — create and delete only; update disabled):
+//   - memberId: string (required, 1..128 chars)
+//   - amount: number (required, > 0 and <= 100000000)
+//   - note: string (required, 0..300 chars)
+//   - receivedByMemberId: string (1..128 chars) | null (required)
+//   - contributedAt: timestamp (serverTimestamp()) | number (epoch ms > 0 and <= 4102444800000) (required)
+//   - createdBy: string (required, immutable, equals request.auth.uid on create)
+//
+// Collection: trips/{tripId}/settlements/{settlementId}
+// Fields:
+//   - fromMemberId: string (required, 1..128 chars)
+//   - toMemberId: string (required, 1..128 chars, != fromMemberId)
+//   - amount: number (required, > 0 and <= 100000000)
+//   - note: string (required, 0..300 chars)
+//   - settledAt: number (required, epoch ms > 0)
+//   - createdBy: string (required, immutable, equals request.auth.uid on create)
+//
+// Collection: trips/{tripId}/checkins/{memberId}
+// Fields:
+//   - memberName: string (required, 1..60 chars, non-blank)
+//   - avatarColor: string (required, hex color ^#[0-9a-fA-F]{3,8}$)
+//   - lat: number (required, -90..90)
+//   - lng: number (required, -180..180)
+//   - status: string (required, 1..60 chars, non-blank)
+//   - note: string (required, 0..240 chars)
+//   - updatedAt: number (required, epoch ms > 0)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasExactFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredAndAllowedFields(data, required, allowed) {
+      return data.keys().hasAll(required) && data.keys().hasOnly(allowed);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen;
+    }
+
+    function isNonBlankString(val, maxLen) {
+      return isBoundedString(val, 1, maxLen) &&
+             val.trim().size() >= 1;
+    }
+
+    function isValidDateOrEmpty(val) {
+      return val is string &&
+             (val == '' || val.matches("^\\d{4}-\\d{2}-\\d{2}$"));
+    }
+
+    function isValidTripCode(val) {
+      return val is string &&
+             val.matches("^[A-Z0-9]{6}$");
+    }
+
+    function isValidHexColor(val) {
+      return val is string &&
+             val.matches("^#[0-9a-fA-F]{3,8}$");
+    }
+
+    // Epoch millisecond timestamp guard (1970-01-01 exclusive through 2100-01-01).
+    // Comparisons also reject NaN because NaN comparisons evaluate to false.
+    function isValidEpochMs(val) {
+      return val is number && val > 0 && val <= 4102444800000;
+    }
+
+    function isValidLat(val) {
+      return val is number && val >= -90 && val <= 90;
+    }
+
+    function isValidLng(val) {
+      return val is number && val >= -180 && val <= 180;
+    }
+
+    function tripPath(tripId) {
+      return /databases/$(database)/documents/trips/$(tripId);
+    }
+
+    function memberPath(tripId, memberId) {
+      return /databases/$(database)/documents/trips/$(tripId)/members/$(memberId);
+    }
+
+    function tripExists(tripId) {
+      return exists(tripPath(tripId));
+    }
+
+    // Allows atomic writeBatch creation of a trip alongside its initial subcollection docs.
+    function parentTripWillExist(tripId) {
+      return exists(tripPath(tripId)) || existsAfter(tripPath(tripId));
+    }
+
+    function isTripCreator(tripId) {
+      return isAuthenticated() &&
+             exists(tripPath(tripId)) &&
+             get(tripPath(tripId)).data.createdBy == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Domain Validators (Invoked in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidMeetingPin(pin) {
+      return pin == null || (
+        pin is map &&
+        hasExactFields(pin, ['lat', 'lng', 'label', 'timeLabel', 'updatedBy', 'updatedAt']) &&
+        isValidLat(pin.lat) &&
+        isValidLng(pin.lng) &&
+        isBoundedString(pin.label, 0, 160) &&
+        isBoundedString(pin.timeLabel, 0, 80) &&
+        isBoundedString(pin.updatedBy, 1, 128) &&
+        isValidEpochMs(pin.updatedAt)
+      );
+    }
+
+    function isValidTrip(data) {
+      return hasRequiredAndAllowedFields(
+               data,
+               [
+                 'code', 'name', 'currency', 'budget',
+                 'startDate', 'endDate', 'createdBy', 'createdAt', 'meetingPin'
+               ],
+               [
+                 'code', 'name', 'currency', 'budget',
+                 'startDate', 'endDate', 'createdBy', 'createdAt', 'meetingPin',
+                 'kittyHolderMemberId'
+               ]
+             ) &&
+             isValidTripCode(data.code) &&
+             isNonBlankString(data.name, 100) &&
+             isNonBlankString(data.currency, 10) &&
+             data.budget is number && data.budget >= 0 && data.budget <= 1000000000 &&
+             isValidDateOrEmpty(data.startDate) &&
+             isValidDateOrEmpty(data.endDate) &&
+             isBoundedString(data.createdBy, 1, 128) &&
+             isValidEpochMs(data.createdAt) &&
+             isValidMeetingPin(data.meetingPin) &&
+             (!('kittyHolderMemberId' in data) ||
+              data.kittyHolderMemberId == null ||
+              isBoundedString(data.kittyHolderMemberId, 1, 128));
+    }
+
+    function isValidMember(data) {
+      return hasExactFields(data, [
+               'displayName', 'authUid', 'upiId', 'avatarColor',
+               'isManaged', 'kittyContributed', 'joinedAt'
+             ]) &&
+             isNonBlankString(data.displayName, 60) &&
+             isBoundedString(data.upiId, 0, 100) &&
+             isValidHexColor(data.avatarColor) &&
+             data.isManaged is bool &&
+             ((data.isManaged == true && data.authUid == null) ||
+              (data.isManaged == false && isBoundedString(data.authUid, 1, 128))) &&
+             data.kittyContributed is number &&
+             data.kittyContributed >= 0 &&
+             data.kittyContributed <= 100000000 &&
+             isValidEpochMs(data.joinedAt);
+    }
+
+    function isValidMemberCreateIdentity(data) {
+      return (data.isManaged == true && data.authUid == null) ||
+             (data.isManaged == false && data.authUid == request.auth.uid);
+    }
+
+    // Allows normal edits with authUid/isManaged unchanged, OR claiming an unclaimed managed member.
+    function isValidMemberUpdateIdentity() {
+      let unchanged = !request.resource.data.diff(resource.data).affectedKeys().hasAny(['authUid', 'isManaged']);
+      let claimingManaged = resource.data.isManaged == true &&
+                            resource.data.authUid == null &&
+                            request.resource.data.isManaged == false &&
+                            request.resource.data.authUid == request.auth.uid;
+      return unchanged || claimingManaged;
+    }
+
+    function isValidSplitItem(item) {
+      return item is map &&
+             hasExactFields(item, ['memberId', 'amount']) &&
+             isBoundedString(item.memberId, 1, 128) &&
+             item.amount is number &&
+             item.amount >= 0 &&
+             item.amount <= 100000000;
+    }
+
+    // Validates list bounds (1..50) and deeply inspects up to the first 10 split entries.
+    function isValidSplitsList(splits) {
+      return splits is list &&
+             splits.size() >= 1 &&
+             splits.size() <= 50 &&
+             isValidSplitItem(splits[0]) &&
+             (splits.size() <= 1 || isValidSplitItem(splits[1])) &&
+             (splits.size() <= 2 || isValidSplitItem(splits[2])) &&
+             (splits.size() <= 3 || isValidSplitItem(splits[3])) &&
+             (splits.size() <= 4 || isValidSplitItem(splits[4])) &&
+             (splits.size() <= 5 || isValidSplitItem(splits[5])) &&
+             (splits.size() <= 6 || isValidSplitItem(splits[6])) &&
+             (splits.size() <= 7 || isValidSplitItem(splits[7])) &&
+             (splits.size() <= 8 || isValidSplitItem(splits[8])) &&
+             (splits.size() <= 9 || isValidSplitItem(splits[9]));
+    }
+
+    function isValidExpense(data) {
+      return hasExactFields(data, [
+               'title', 'amount', 'category', 'paidByMemberId',
+               'splitType', 'splits', 'notes', 'spentAt', 'createdBy', 'updatedAt'
+             ]) &&
+             isNonBlankString(data.title, 120) &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             data.category in ['food', 'stay', 'transport', 'tickets', 'shopping', 'misc'] &&
+             isBoundedString(data.paidByMemberId, 1, 128) &&
+             data.splitType in ['equal', 'exact', 'percent'] &&
+             isValidSplitsList(data.splits) &&
+             isBoundedString(data.notes, 0, 500) &&
+             isValidEpochMs(data.spentAt) &&
+             isBoundedString(data.createdBy, 1, 128) &&
+             isValidEpochMs(data.updatedAt);
+    }
+
+    function isValidKittyContribution(data) {
+      return hasExactFields(data, [
+               'memberId', 'amount', 'note', 'receivedByMemberId',
+               'contributedAt', 'createdBy'
+             ]) &&
+             isBoundedString(data.memberId, 1, 128) &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             isBoundedString(data.note, 0, 300) &&
+             (data.receivedByMemberId == null ||
+              isBoundedString(data.receivedByMemberId, 1, 128)) &&
+             (data.contributedAt is timestamp ||
+              isValidEpochMs(data.contributedAt)) &&
+             isBoundedString(data.createdBy, 1, 128);
+    }
+
+    function isValidSettlement(data) {
+      return hasExactFields(data, [
+               'fromMemberId', 'toMemberId', 'amount', 'note', 'settledAt', 'createdBy'
+             ]) &&
+             isBoundedString(data.fromMemberId, 1, 128) &&
+             isBoundedString(data.toMemberId, 1, 128) &&
+             data.fromMemberId != data.toMemberId &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             isBoundedString(data.note, 0, 300) &&
+             isValidEpochMs(data.settledAt) &&
+             isBoundedString(data.createdBy, 1, 128);
+    }
+
+    function isValidCheckIn(data) {
+      return hasExactFields(data, [
+               'memberName', 'avatarColor', 'lat', 'lng', 'status', 'note', 'updatedAt'
+             ]) &&
+             isNonBlankString(data.memberName, 60) &&
+             isValidHexColor(data.avatarColor) &&
+             isValidLat(data.lat) &&
+             isValidLng(data.lng) &&
+             isNonBlankString(data.status, 60) &&
+             isBoundedString(data.note, 0, 240) &&
+             isValidEpochMs(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /trips/{tripId} {
+      // Authenticated users can fetch trips by ID or run bounded queries (e.g., where('code', '==', code) + limit(1)).
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && request.query.limit <= 20;
+
+      allow create: if isAuthenticated() &&
+                       isValidTrip(request.resource.data) &&
+                       request.resource.data.createdBy == request.auth.uid &&
+                       (request.resource.data.meetingPin == null ||
+                        request.resource.data.meetingPin.updatedBy == request.auth.uid);
+
+      allow update: if isAuthenticated() &&
+                       isValidTrip(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['code', 'createdBy', 'createdAt']) &&
+                       (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['meetingPin']) ||
+                        request.resource.data.meetingPin == null ||
+                        request.resource.data.meetingPin.updatedBy == request.auth.uid);
+
+      allow delete: if isOwner(resource.data.createdBy);
+
+      // -----------------------------------------------------------
+      // Subcollection: members
+      // -----------------------------------------------------------
+      match /members/{memberId} {
+        allow read: if isAuthenticated() && tripExists(tripId);
+
+        allow create: if isAuthenticated() &&
+                         parentTripWillExist(tripId) &&
+                         isValidMember(request.resource.data) &&
+                         isValidMemberCreateIdentity(request.resource.data);
+
+        allow update: if isAuthenticated() &&
+                         tripExists(tripId) &&
+                         isValidMember(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['joinedAt']) &&
+                         isValidMemberUpdateIdentity();
+
+        // Users can leave themselves; collaborators can remove managed members; trip creator can remove anyone.
+        allow delete: if isAuthenticated() &&
+                         tripExists(tripId) &&
+                         (resource.data.authUid == request.auth.uid ||
+                          resource.data.isManaged == true ||
+                          isTripCreator(tripId));
+      }
+
+      // -----------------------------------------------------------
+      // Subcollection: expenses
+      // -----------------------------------------------------------
+      match /expenses/{expenseId} {
+        allow read: if isAuthenticated() && tripExists(tripId);
+
+        allow create: if isAuthenticated() &&
+                         parentTripWillExist(tripId) &&
+                         isValidExpense(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isAuthenticated() &&
+                         tripExists(tripId) &&
+                         isValidExpense(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdBy']);
+
+        allow delete: if isAuthenticated() &&
+                         tripExists(tripId) &&
+                         (resource.data.createdBy == request.auth.uid ||
+                          isTripCreator(tripId));
+      }
+
+      // -----------------------------------------------------------
+      // Subcollection: kittyContributions (append/delete-only deposit log)
+      // -----------------------------------------------------------
+      match /kittyContributions/{contribId} {
+        allow read: if isAuthenticated() && tripExists(tripId);
+
+        allow create: if isAuthenticated() &&
+                         parentTripWillExist(tripId) &&
+                         isValidKittyContribution(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid;
+
+        // Immutable log entries; undo deletes the deposit and decrements member kittyContributed.
+        allow update: if false;
+
+        // Collaborators can undo mistaken cash-box deposits entered on behalf of others.
+        allow delete: if isAuthenticated() && tripExists(tripId);
+      }
+
+      // -----------------------------------------------------------
+      // Subcollection: settlements
+      // -----------------------------------------------------------
+      match /settlements/{settlementId} {
+        allow read: if isAuthenticated() && tripExists(tripId);
+
+        allow create: if isAuthenticated() &&
+                         parentTripWillExist(tripId) &&
+                         isValidSettlement(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isAuthenticated() &&
+                         tripExists(tripId) &&
+                         isValidSettlement(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdBy']);
+
+        allow delete: if isAuthenticated() &&
+                         tripExists(tripId) &&
+                         (resource.data.createdBy == request.auth.uid ||
+                          isTripCreator(tripId));
+      }
+
+      // -----------------------------------------------------------
+      // Subcollection: checkins
+      // -----------------------------------------------------------
+      match /checkins/{memberId} {
+        allow read: if isAuthenticated() && tripExists(tripId);
+
+        allow create: if isAuthenticated() &&
+                         parentTripWillExist(tripId) &&
+                         isValidCheckIn(request.resource.data);
+
+        allow update: if isAuthenticated() &&
+                         tripExists(tripId) &&
+                         isValidCheckIn(request.resource.data);
+
+        allow delete: if isAuthenticated() &&
+                         tripExists(tripId) &&
+                         (isTripCreator(tripId) ||
+                          !exists(memberPath(tripId, memberId)) ||
+                          get(memberPath(tripId, memberId)).data.authUid == request.auth.uid ||
+                          get(memberPath(tripId, memberId)).data.isManaged == true);
+      }
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
